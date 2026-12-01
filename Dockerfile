@@ -48,6 +48,9 @@ RUN composer dump-autoload --optimize --no-interaction 2>/dev/null || true \
 # Générez la clé d'application Laravel
 RUN php artisan key:generate --force --ansi 2>/dev/null || true
 
+# Créez les répertoires de cache et storage s'ils n'existent pas
+RUN mkdir -p /var/www/html/bootstrap/cache /var/www/html/storage
+
 # Ajustez les permissions
 RUN chown -R www-data:www-data /var/www/html \
     && chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
