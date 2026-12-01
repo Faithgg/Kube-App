@@ -1,17 +1,21 @@
 # Avant chaque synchronisation Argo CD (hook PreSync) :
 #  1. db-init : cree la base et l'utilisateur applicatif avec le compte root (idempotent) ;
 #  2. migrate : php artisan migrate avec la NOUVELLE image, avant que les pods ne changent.
+# Nom unique a chaque synchro (generateName) : supprimer puis recreer un Job du meme nom en
+# quelques secondes perturbe le controleur de Jobs. Supprime apres succes ; un echec reste
+# visible 24 h pour le diagnostic.
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ .Release.Name }}-db-migrate
+  generateName: {{ .Release.Name }}-db-migrate-
   labels: {{- include "kube-app.labels" . | nindent 4 }}
     app.kubernetes.io/component: db-migrate
   annotations:
     argocd.argoproj.io/hook: PreSync
-    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/hook-delete-policy: HookSucceeded
 spec:
   backoffLimit: 3
+  ttlSecondsAfterFinished: 86400
   activeDeadlineSeconds: 900
   template:
     metadata:
