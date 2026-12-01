@@ -3,7 +3,9 @@ FROM composer:latest as composer_stage
 
 WORKDIR /app
 COPY composer.json composer.lock ./
-RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+
+# Installer sans exécuter les scripts post-autoload (artisan n'existe pas encore)
+RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts
 
 # Stage 2 : Application finale
 FROM php:8.2.8-apache
@@ -39,7 +41,11 @@ COPY --from=composer_stage /app/vendor ./vendor
 # Créez le fichier .env
 RUN cp .env.example .env || echo "APP_NAME=Laravel\nAPP_ENV=production\nAPP_DEBUG=false\nAPP_URL=http://localhost\nAPP_KEY=base64:AQIDBA==\nDB_CONNECTION=mysql\nDB_HOST=db\nDB_PORT=3306\nDB_DATABASE=laravel\nDB_USERNAME=laravel\nDB_PASSWORD=laravel" > .env
 
-# Générez la clé d'application Laravel (si pas déjà présente)
+# Maintenant exécutez les scripts post-autoload de Composer (artisan existe)
+RUN composer dump-autoload --optimize --no-interaction 2>/dev/null || true \
+    && php artisan package:discover --ansi 2>/dev/null || true
+
+# Générez la clé d'application Laravel
 RUN php artisan key:generate --force --ansi 2>/dev/null || true
 
 # Ajustez les permissions
