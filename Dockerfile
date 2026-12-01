@@ -1,8 +1,11 @@
 # Utilisez une image Docker officielle pour PHP 8.2 avec Apache
 FROM php:8.2.8-apache
 
-# Installez les extensions PHP nécessaires
-RUN docker-php-ext-install pdo_mysql
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git unzip \
+    && rm -rf /var/lib/apt/lists/* \
+    && docker-php-ext-install pdo_mysql \
+    && a2enmod rewrite
 
 # Installez les dépendances système
 RUN apt-get update && apt-get install -y \
@@ -11,11 +14,18 @@ RUN apt-get update && apt-get install -y \
     p7zip-full \
     && rm -rf /var/lib/apt/lists/*
 
-# Installez Composer
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+# Apache sert le dossier public/ de Laravel
+ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
+RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
+    && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf \
+    && printf '<Directory ${APACHE_DOCUMENT_ROOT}>\n    FallbackResource /index.php\n</Directory>\n' \
+    > /etc/apache2/conf-available/laravel.conf \
+    && a2enconf laravel
+# FallbackResource : toute URL qui n'est pas un fichier est servie par Laravel (index.php) ;
+# remplace le public/.htaccess absent du depot.
 
-# Copiez les fichiers de l'application dans le conteneur
-COPY . /var/www/html/
+WORKDIR /var/www/html
+COPY . .
 
 # Travaillez dans le répertoire de l'application
 WORKDIR /var/www/html
