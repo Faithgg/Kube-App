@@ -17,7 +17,7 @@ database:
   name: app
   user: app
   rootSecret: mysql-root             # cree par Ansible (rootUser, rootHost, rootPassword)
-  clientImage: container-registry.oracle.com/mysql/community-server:26.10.0
+  clientImage: container-registry.oracle.com/mysql/community-server:26.10.0-aarch64
 
 # APP_KEY et DB_PASSWORD : Secret genere par Ansible, jamais dans Git
 envSecret: kube-app-env
