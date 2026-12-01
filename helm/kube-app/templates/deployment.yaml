@@ -27,8 +27,9 @@ spec:
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             - topologyKey: kubernetes.io/hostname
-              labelSelector:
+              labelSelector:        # seulement les pods web (pas le Job de migration)
                 matchLabels: {{- include "kube-app.selector" . | nindent 18 }}
+                  app.kubernetes.io/component: web
       containers:
         - name: app
           image: {{ include "kube-app.image" . }}

@@ -13,7 +13,12 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 # Apache sert le dossier public/ de Laravel
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
- && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
+ && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf \
+ && printf '<Directory ${APACHE_DOCUMENT_ROOT}>\n    FallbackResource /index.php\n</Directory>\n' \
+      > /etc/apache2/conf-available/laravel.conf \
+ && a2enconf laravel
+# FallbackResource : toute URL qui n'est pas un fichier est servie par Laravel (index.php) ;
+# remplace le public/.htaccess absent du depot.
 
 WORKDIR /var/www/html
 COPY . .
