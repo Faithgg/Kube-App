@@ -1,30 +1,27 @@
-# Utilisez une image Docker officielle pour PHP 7.4 avec Apache
+# Image de l'application (Laravel 8, PHP 8.2 + Apache). Construite pour ARM64 dans le cluster
+# par BuildKit (build/build-job.yaml) puis poussee dans le registry prive.
 FROM php:8.2.8-apache
 
-# Installez les extensions PHP nécessaires
-RUN docker-php-ext-install pdo_mysql
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git unzip \
+ && rm -rf /var/lib/apt/lists/* \
+ && docker-php-ext-install pdo_mysql \
+ && a2enmod rewrite
 
-RUN apt-get update && apt-get install -y git unzip p7zip-full
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-# Installez Composer
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+# Apache sert le dossier public/ de Laravel
+ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
+RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
+ && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
 
-# Copiez les fichiers de l'application dans le conteneur
-COPY . /var/www/html/
+WORKDIR /var/www/html
+COPY . .
 
-# Installez les dépendances de l'application
-RUN composer install
+# Dossiers d'ecriture de Laravel (absents du depot), dependances de production uniquement
+RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views \
+             storage/logs bootstrap/cache \
+ && composer install --no-dev --no-interaction --optimize-autoloader \
+ && chown -R www-data:www-data storage bootstrap/cache
 
-RUN chown -R www-data:www-data /var/www/html/vendor /var/www/html/storage /var/www/html/bootstrap /var/www/html/public /var/www/html/app /var/www/html/config /var/www/html/routes /var/www/html/resources
-RUN chmod -R 755 /var/www/html/vendor /var/www/html/storage /var/www/html/bootstrap /var/www/html/public /var/www/html/app /var/www/html/config /var/www/html/routes /var/www/html/resources
-
-# Modifiez la configuration d'Apache pour pointer vers le répertoire public
-ENV APACHE_DOCUMENT_ROOT /var/www/html/public
-RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf
-RUN sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
-
-# Activez le module Apache Rewrite
-RUN a2enmod rewrite
-
-# Exposez le port 80
 EXPOSE 80
